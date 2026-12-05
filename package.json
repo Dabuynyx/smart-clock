@@ -1,0 +1,42 @@
+{
+  "name": "smart-clock",
+  "productName": "Smart Clock",
+  "version": "1.0.0",
+  "description": "Aesthetic study clock with Pomodoro, timer, stopwatch and alarms",
+  "main": "electron/main.js",
+  "author": "Smart Clock",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.smartclock.app",
+    "productName": "Smart Clock",
+    "artifactName": "Smart-Clock-${os}-${arch}.${ext}",
+    "files": ["index.html", "style.css", "app.js", "athan.js", "audio/**", "data/**", "icons/**", "build/icon.png", "electron/**"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "icon": "build/icon.png"
+    },
+    "portable": { "artifactName": "Smart-Clock-Windows-Portable.exe" },
+    "nsis": {
+      "artifactName": "Smart-Clock-Windows-Setup.exe",
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "icon": "build/icon.icns",
+      "category": "public.app-category.productivity",
+      "identity": "-"
+    },
+    "dmg": { "artifactName": "Smart-Clock-macOS.dmg" }
+  }
+}

@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Smart Clock</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <meta name="theme-color" content="#000000">
+</head>
+<body class="theme-oled font-seven-seg" data-mode="clock">
+  <!-- Dynamic Background Layer -->
+  <div id="bg-container" class="bg-container">
+    <canvas id="ambient-canvas"></canvas>
+    <div id="custom-bg-layer" class="custom-bg-layer"></div>
+    <div id="bg-overlay" class="bg-overlay"></div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="app-layout">
+    <!-- Athan Alert Banner (Active during Adhan) -->
+    <div id="athan-playing-banner" class="athan-playing-banner hide">
+      <div class="athan-banner-inner">
+        <span class="athan-icon-pulse">🕌</span>
+        <div class="athan-banner-meta">
+          <div class="athan-banner-title" id="athan-banner-title">حان الآن موعد أذان المغرب</div>
+          <div class="athan-banner-sub" id="athan-banner-sub">It is now time for Maghrib prayer (Irbid, Jordan)</div>
+        </div>
+        <div class="athan-banner-actions">
+          <button id="btn-stop-athan" class="btn-athan-stop">■ Stop / إيقاف الأذان</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Bar Navigation -->
+    <header class="top-nav">
+      <div class="nav-left">
+        <div class="nav-brand">
+          <span class="brand-dot"></span>
+          <span class="brand-title">SMART <span class="accent-text">CLOCK</span></span>
+        </div>
+        <div class="mode-tabs">
+          <button class="tab-btn active" data-mode="clock" title="Clock (⌘1)">
+            Clock <span class="tab-badge">⌘1</span>
+          </button>
+          <button class="tab-btn" data-mode="timer" title="Timer (⌘2)">
+            Timer <span class="tab-badge">⌘2</span>
+          </button>
+          <button class="tab-btn" data-mode="stopwatch" title="Stopwatch (⌘3)">
+            Stopwatch <span class="tab-badge">⌘3</span>
+          </button>
+          <button id="tab-pomodoro" class="tab-btn" data-mode="pomodoro" title="Pomodoro (⌘4)">
+            Pomodoro <span class="tab-badge">⌘4</span>
+          </button>
+          <button class="tab-btn" data-mode="alarms" title="Alarms (⌘5)">
+            Alarms <span class="tab-badge">⌘5</span>
+          </button>
+          <button id="tab-athan" class="tab-btn" data-mode="athan" title="Athan & Prayer Times (⌘6)">
+            Athan <span class="tab-badge">⌘6</span>
+          </button>
+          <button id="tab-media" class="tab-btn" data-mode="media" title="Media & Quran Audio (⌘7)">
+            Media <span class="tab-badge">⌘7</span>
+          </button>
+          <button id="tab-tasks" class="tab-btn" data-mode="tasks" title="Today's Tasks (⌘8)">
+            Tasks <span class="tab-badge">⌘8</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="nav-right">
+        <!-- Next Prayer Countdown Pill -->
+        <button id="btn-athan-pill" class="pill-btn athan-header-pill" title="Next Prayer (Click to open Athan view)">
+          <span class="athan-pill-dot"></span>
+          <span id="lbl-next-prayer">Next: Maghrib</span>
+        </button>
+
+        <!-- Quick Action Buttons: Font, Style, 12/24H, Seconds -->
+        <button id="btn-toggle-font" class="pill-btn font-selector-pill" title="Clock Font (Hotkey: ⌥F)">
+          <span style="opacity: 0.7; margin-right: 4px; font-size: 0.8rem;">Aa</span>
+          <span id="label-font">SF PRO</span>
+        </button>
+
+        <button id="btn-toggle-style" class="pill-btn" title="Toggle Digital / Analog / 7-Seg (Hotkey: D)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 4px; vertical-align: -2px;">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span id="label-style">DIGITAL</span>
+        </button>
+
+        <button id="btn-toggle-12-24" class="pill-btn" title="Toggle 12h / 24h format (Hotkey: H)">
+          <span id="label-format">12H</span>
+        </button>
+
+        <button id="btn-toggle-seconds" class="pill-btn" title="Toggle Seconds (Hotkey: S)">
+          <span id="label-seconds">SEC ON</span>
+        </button>
+
+        <button id="btn-toggle-floating-time" class="pill-btn active" title="Toggle Floating Time Widget (Hotkey: T)">
+          <span style="opacity: 0.85; margin-right: 3px;">🕒</span>
+          <span id="label-floating-time">FLOAT ON</span>
+        </button>
+
+        <button id="btn-sound-toggle" class="icon-btn" title="Toggle Sound Effects">
+          <svg id="icon-sound-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          </svg>
+          <svg id="icon-sound-off" class="hide" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
+        <button id="btn-pip" class="icon-btn" title="Picture in Picture Floating Window">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+            <rect x="11" y="9" width="9" height="7" rx="1" fill="currentColor" fill-opacity="0.3"></rect>
+          </svg>
+        </button>
+
+        <!-- Top Bar Icon with Quick Controls Popover -->
+        <div class="topbar-icon-wrap">
+          <button id="btn-menubar-toggle" class="icon-btn active" title="Top Bar Menu: Start/Pause, Break, Rounds">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="3" width="20" height="18" rx="2"></rect>
+              <line x1="2" y1="8" x2="22" y2="8"></line>
+              <circle cx="17" cy="5.5" r="1.2" fill="currentColor"></circle>
+            </svg>
+          </button>
+
+          <!-- Floating Popover Menu -->
+          <div id="topbar-pomo-popover" class="topbar-pomo-popover hide">
+            <div class="pop-header">
+              <div class="pop-phase-indicator">
+                <span class="pop-dot" id="pop-phase-dot"></span>
+                <span id="pop-phase-name">Focus Session</span>
+              </div>
+              <span id="pop-live-time" class="pop-timer-val">25:00</span>
+            </div>
+
+            <!-- Start / Pause & Start Break Controls -->
+            <div class="pop-btn-row">
+              <button id="btn-pop-start-pause" class="pop-action-btn primary" title="Start or Pause (Hotkey: Space)">
+                <span id="pop-start-icon">▶</span>
+                <span id="lbl-pop-start-pause">Start Focus</span>
+              </button>
+              <button id="btn-pop-break" class="pop-action-btn secondary" title="Start a Break">
+                <span>☕</span>
+                <span id="lbl-pop-break">Start Break</span>
+              </button>
+            </div>
+
+            <!-- Change Amount of Rounds -->
+            <div class="pop-rounds-box">
+              <div class="pop-rounds-header">
+                <span class="pop-label">Rounds</span>
+                <span id="pop-round-indicator" class="pop-round-badge">Round 1 of 4</span>
+              </div>
+              <div class="pop-stepper-wrap">
+                <button id="btn-pop-round-minus" class="pop-step-btn" title="Decrease Rounds (−)">−</button>
+                <div class="pop-round-chips">
+                  <button class="pop-chip" data-rounds="2">2</button>
+                  <button class="pop-chip active" data-rounds="4">4</button>
+                  <button class="pop-chip" data-rounds="6">6</button>
+                  <button class="pop-chip" data-rounds="8">8</button>
+                  <button class="pop-chip" data-rounds="10">10</button>
+                </div>
+                <button id="btn-pop-round-plus" class="pop-step-btn" title="Increase Rounds (+)">+</button>
+              </div>
+            </div>
+
+            <div class="pop-divider"></div>
+
+            <!-- macOS System Bar Toggle -->
+            <div class="pop-footer-row">
+              <span class="pop-footer-text">Sync with macOS Menu Bar</span>
+              <label class="switch-ui pop-switch">
+                <input type="checkbox" id="chk-pop-menubar-sync" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-ambient-sound" class="icon-btn" title="Ambient Soundscapes (Rain, White Noise, Waves)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" y1="19" x2="12" y2="22"></line>
+          </svg>
+        </button>
+
+        <button id="btn-settings" class="icon-btn" title="Customize Settings (⌘,)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+
+        <button id="btn-toggle-light-mode" class="icon-btn" title="Toggle Light / Dark Mode (Hotkey: L)">
+          <svg id="icon-theme-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg id="icon-theme-moon" class="hide" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <button id="btn-fullscreen" class="icon-btn" title="Toggle Fullscreen (Hotkey: F)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Center Stage -->
+    <main class="main-display">
+      <!-- 1. CLOCK VIEW -->
+      <section id="view-clock" class="view-section active">
+        <div id="clock-digital-container" class="clock-display-wrap">
+          <!-- 7-Segment SVG Renderer -->
+          <div id="seven-segment-board" class="seven-segment-board">
+            <div class="digit-pair" id="hours-pair">
+              <svg class="seg-digit" id="d-h1" viewBox="0 0 60 100"></svg>
+              <svg class="seg-digit" id="d-h2" viewBox="0 0 60 100"></svg>
+            </div>
+            <div class="seg-colon" id="colon-1">
+              <span class="colon-dot top"></span>
+              <span class="colon-dot bottom"></span>
+            </div>
+            <div class="digit-pair" id="minutes-pair">
+              <svg class="seg-digit" id="d-m1" viewBox="0 0 60 100"></svg>
+              <svg class="seg-digit" id="d-m2" viewBox="0 0 60 100"></svg>
+            </div>
+            <div class="seg-colon" id="colon-2">
+              <span class="colon-dot top"></span>
+              <span class="colon-dot bottom"></span>
+            </div>
+            <div class="digit-pair" id="seconds-pair">
+              <svg class="seg-digit" id="d-s1" viewBox="0 0 60 100"></svg>
+              <svg class="seg-digit" id="d-s2" viewBox="0 0 60 100"></svg>
+            </div>
+            <div class="ampm-indicator" id="ampm-badge">
+              <span id="ampm-text">AM</span>
+            </div>
+          </div>
+
+          <!-- Modern Clean Text Font -->
+          <div id="modern-digital-board" class="modern-digital-board hide">
+            <span id="modern-h">18</span>
+            <span class="colon-blink">:</span>
+            <span id="modern-m">26</span>
+            <span class="colon-blink">:</span>
+            <span id="modern-s">41</span>
+            <span id="modern-ampm" class="modern-ampm"></span>
+          </div>
+
+          <!-- Analog Clock Face -->
+          <div id="analog-clock-board" class="analog-clock-board hide">
+            <div class="analog-face">
+              <!-- SVG Dial with 60 precision tick marks and numerals -->
+              <svg class="analog-dial-svg" viewBox="0 0 400 400" id="analog-dial-svg">
+                <!-- Outer ring -->
+                <circle cx="200" cy="200" r="190" class="analog-outer-ring"></circle>
+                <!-- Generated ticks will go here -->
+                <g id="analog-dial-ticks"></g>
+              </svg>
+              <!-- Date complication window at 3 o'clock -->
+              <div class="analog-date-complication">
+                <span id="analog-date-day">MON</span>
+                <span id="analog-date-num">19</span>
+              </div>
+              <!-- Hands -->
+              <div class="hand hour-hand" id="analog-hour"></div>
+              <div class="hand minute-hand" id="analog-min"></div>
+              <div class="hand second-hand" id="analog-sec"></div>
+              <div class="analog-center-pin"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Date & Meta Info -->
+        <div class="clock-metadata" id="clock-metadata-bar">
+          <span id="clock-date" class="meta-date">Monday, October 19, 2026</span>
+          <span class="meta-separator" id="tz-separator">•</span>
+          <span id="clock-timezone" class="meta-tz">Local Time</span>
+          <span class="meta-separator" id="extra-separator">•</span>
+          <span id="clock-day-info" class="meta-extra">Week 43</span>
+          <span class="meta-separator" id="ms-separator">•</span>
+          <span id="clock-millis" class="meta-ms">.000</span>
+        </div>
+      </section>
+
+      <!-- 2. TIMER VIEW -->
+      <section id="view-timer" class="view-section">
+        <div class="timer-container">
+          <div class="progress-ring-wrap">
+            <svg class="progress-ring" viewBox="0 0 320 320">
+              <circle class="ring-bg" cx="160" cy="160" r="140"></circle>
+              <circle id="timer-progress-bar" class="ring-fg" cx="160" cy="160" r="140"></circle>
+            </svg>
+            <div class="timer-center-content">
+              <div class="clock-digits-picker" id="timer-picker" title="Click digits to customize hours, minutes, or seconds">
+                <div class="clock-digit-col">
+                  <span class="clock-digit-lbl">hr</span>
+                  <input type="text" inputmode="numeric" id="timer-digit-h" class="clock-inline-digit" maxlength="2" value="00" aria-label="Hours">
+                </div>
+                <span class="clock-digit-sep">:</span>
+                <div class="clock-digit-col">
+                  <span class="clock-digit-lbl">min</span>
+                  <input type="text" inputmode="numeric" id="timer-digit-m" class="clock-inline-digit" maxlength="2" value="05" aria-label="Minutes">
+                </div>
+                <span class="clock-digit-sep">:</span>
+                <div class="clock-digit-col">
+                  <span class="clock-digit-lbl">sec</span>
+                  <input type="text" inputmode="numeric" id="timer-digit-s" class="clock-inline-digit" maxlength="2" value="00" aria-label="Seconds">
+                </div>
+              </div>
+              <div class="timer-status-label" id="timer-status">READY</div>
+            </div>
+          </div>
+
+          <div class="timer-presets">
+            <button class="preset-btn" data-sec="60">+1m</button>
+            <button class="preset-btn" data-sec="180">+3m</button>
+            <button class="preset-btn" data-sec="300">+5m</button>
+            <button class="preset-btn" data-sec="600">+10m</button>
+            <button class="preset-btn" data-sec="900">+15m</button>
+            <button class="preset-btn" data-sec="1500">+25m</button>
+            <button class="preset-btn" data-sec="3600">+1h</button>
+          </div>
+
+
+          <div class="timer-sound-bar">
+            <span class="timer-sound-title">Alarm Sound:</span>
+            <div class="timer-sound-picker">
+              <select id="select-timer-sound" class="custom-select" style="font-size: 0.85rem; padding: 5px 10px;">
+                <option value="chime">🎵 Melodic Arpeggio</option>
+                <option value="bell">🔔 Tibetan Bell</option>
+                <option value="digital">📟 Digital Retro Ring</option>
+                <option value="scifi">⚡ Cyberpunk Pulse</option>
+                <option value="radar">📡 Radar Alert</option>
+                <option value="none">🔇 Silent</option>
+              </select>
+              <button id="btn-test-timer-sound" class="btn-audio-test" type="button" title="Test Timer Alarm Sound">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                <span>Test</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="action-buttons-row">
+            <button id="btn-timer-start" class="btn-primary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              <span>Start</span>
+            </button>
+            <button id="btn-timer-reset" class="btn-secondary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+              <span>Reset</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. STOPWATCH VIEW -->
+      <section id="view-stopwatch" class="view-section">
+        <div class="stopwatch-container">
+          <div class="stopwatch-display">
+            <span id="sw-main">00:00:00</span>
+            <span id="sw-ms" class="sub-ms">.00</span>
+          </div>
+
+          <div class="action-buttons-row">
+            <button id="btn-sw-start" class="btn-primary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              <span>Start</span>
+            </button>
+            <button id="btn-sw-lap" class="btn-secondary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
+              <span>Lap</span>
+            </button>
+            <button id="btn-sw-reset" class="btn-secondary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+              <span>Reset</span>
+            </button>
+          </div>
+
+          <div class="laps-container" id="laps-wrap">
+            <div class="laps-header">
+              <span>Lap #</span>
+              <span>Lap Time</span>
+              <span>Total Time</span>
+            </div>
+            <div class="laps-list" id="laps-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. POMODORO VIEW -->
+      <section id="view-pomodoro" class="view-section">
+        <div class="pomo-container">
+          <!-- Top Row: Minimal Apple Segmented Switcher -->
+          <div class="pomo-header-bar">
+            <div class="pomo-modes">
+              <button class="pomo-mode-btn active" data-pomo="focus">Focus</button>
+              <button class="pomo-mode-btn" data-pomo="short">Short Break</button>
+            </div>
+          </div>
+
+          <!-- Quick Timer Presets Bar (Dynamic: Focus vs Short Break) -->
+          <div class="pomo-timer-presets" id="pomo-quick-presets">
+            <span class="pomo-presets-tag" id="pomo-presets-tag">Focus:</span>
+            <button class="pomo-preset-btn" data-min="15">15m</button>
+            <button class="pomo-preset-btn active" data-min="25">25m</button>
+            <button class="pomo-preset-btn" data-min="30">30m</button>
+            <button class="pomo-preset-btn" data-min="45">45m</button>
+            <button class="pomo-preset-btn" data-min="50">50m</button>
+            <button class="pomo-preset-btn" data-min="60">60m</button>
+          </div>
+
+          <!-- Main Time Countdown Display (Tap to Customize!) -->
+          <div class="pomo-picker-wrap">
+            <div class="clock-digits-picker pomo-digits-picker" id="pomo-picker" title="Click digits to customize minutes or seconds">
+              <div class="clock-digit-col">
+                <span class="clock-digit-lbl">min</span>
+                <input type="text" inputmode="numeric" id="pomo-digit-m" class="clock-inline-digit" maxlength="2" value="25" aria-label="Minutes">
+              </div>
+              <span class="clock-digit-sep">:</span>
+              <div class="clock-digit-col">
+                <span class="clock-digit-lbl">sec</span>
+                <input type="text" inputmode="numeric" id="pomo-digit-s" class="clock-inline-digit" maxlength="2" value="00" aria-label="Seconds">
+              </div>
+            </div>
+            <!-- Apple Clock Style Session Completion Badge -->
+            <div class="pomo-end-time-badge" id="pomo-end-time-badge" title="Session ends at this time">
+              <span class="pomo-end-time-icon">🔔</span>
+              <span id="pomo-end-time-val" class="pomo-end-time-val">Ends at --:--</span>
+            </div>
+          </div>
+
+          <!-- Subtle Clean Rounds Line (Both Tap-to-Type AND Stepper Buttons) -->
+          <div class="pomo-round-line">
+            <button id="btn-pomo-round-minus" class="pomo-round-step-btn" title="Subtract 1 Round (Hotkey: -)">−</button>
+            <span class="pomo-round-label">
+              Round 
+              <input type="number" id="pomo-cur-round-input" class="pomo-round-input" min="1" max="999" value="1" title="Tap to type current round">
+              of 
+              <input type="number" id="pomo-direct-round-input" class="pomo-round-input" min="1" max="999" value="4" title="Tap to type custom total rounds from keyboard">
+            </span>
+            <button id="btn-pomo-round-plus" class="pomo-round-step-btn" title="Add 1 Round (Hotkey: +)">+</button>
+            <span class="pomo-round-sep">•</span>
+            <button id="pomo-auto-status" class="pomo-auto-link" title="Click to toggle Auto-Advance">Auto: OFF</button>
+          </div>
+
+          <!-- Minimal Action Buttons Row -->
+          <div class="pomo-actions-bar">
+            <button id="btn-pomo-reset" class="btn-ghost-circle" title="Reset (Hotkey: R)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+            </button>
+            <button id="btn-pomo-start" class="btn-hero-start">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              <span>Start Focus</span>
+            </button>
+            <button id="btn-pomo-skip" class="btn-ghost-circle" title="Skip to next phase (Hotkey: K)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. ALARMS VIEW -->
+      <section id="view-alarms" class="view-section">
+        <div class="alarms-container">
+          <div class="alarm-header-row">
+            <h2>Alarms</h2>
+            <div class="alarm-header-actions">
+              <div class="alarm-default-sound-wrap">
+                <span class="alarm-sound-header-label">Default Sound:</span>
+                <select id="alarms-default-sound-select" class="custom-select" style="font-size: 0.82rem; padding: 5px 8px;">
+                  <option value="chime">🎵 Melodic Arpeggio</option>
+                  <option value="bell">🔔 Tibetan Bell</option>
+                  <option value="digital">📟 Digital Retro Ring</option>
+                  <option value="scifi">⚡ Cyberpunk Pulse</option>
+                  <option value="radar">📡 Radar Alert</option>
+                  <option value="none">🔇 Silent</option>
+                </select>
+                <button id="btn-test-alarms-sound" class="btn-audio-test" type="button" title="Test Default Alarm Sound">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                  <span>Test</span>
+                </button>
+              </div>
+              <button id="btn-open-add-alarm" class="btn-primary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                <span>Add Alarm</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Add Alarm Form (Collapsible) -->
+          <div id="add-alarm-card" class="add-alarm-card hide">
+            <div class="alarm-input-row">
+              <div class="alarm-time-inputs">
+                <input type="number" id="alarm-input-h" min="0" max="23" value="07" placeholder="07">
+                <span class="colon">:</span>
+                <input type="number" id="alarm-input-m" min="0" max="59" value="00" placeholder="00">
+              </div>
+              <input type="text" id="alarm-input-label" placeholder="Alarm Label (e.g. Wake up, Meeting)" class="alarm-label-input">
+            </div>
+
+            <div class="alarm-sound-row">
+              <label for="alarm-new-sound" class="alarm-sound-label">Alarm Sound:</label>
+              <div class="alarm-sound-picker">
+                <select id="alarm-new-sound" class="custom-select" style="font-size: 0.85rem; padding: 5px 10px;">
+                  <option value="chime">🎵 Melodic Arpeggio</option>
+                  <option value="bell">🔔 Tibetan Bell</option>
+                  <option value="digital">📟 Digital Retro Ring</option>
+                  <option value="scifi">⚡ Cyberpunk Pulse</option>
+                  <option value="radar">📡 Radar Alert</option>
+                  <option value="none">🔇 Silent (Visual Only)</option>
+                </select>
+                <button id="btn-test-new-alarm-sound" class="btn-audio-test" type="button" title="Test Alarm Sound">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                  <span>Test</span>
+                </button>
+              </div>
+            </div>
+            <div class="alarm-days-row">
+              <label><input type="checkbox" name="alarm-day" value="1"> Mon</label>
+              <label><input type="checkbox" name="alarm-day" value="2"> Tue</label>
+              <label><input type="checkbox" name="alarm-day" value="3"> Wed</label>
+              <label><input type="checkbox" name="alarm-day" value="4"> Thu</label>
+              <label><input type="checkbox" name="alarm-day" value="5"> Fri</label>
+              <label><input type="checkbox" name="alarm-day" value="6"> Sat</label>
+              <label><input type="checkbox" name="alarm-day" value="0"> Sun</label>
+            </div>
+            <div class="alarm-form-actions">
+              <button id="btn-save-alarm" class="btn-primary">Save Alarm</button>
+              <button id="btn-cancel-alarm" class="btn-secondary">Cancel</button>
+            </div>
+          </div>
+
+          <!-- Alarms List -->
+          <div class="alarms-list" id="alarms-list">
+            <!-- Dynamic alarm items rendered here -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. ATHAN & PRAYER TIMES VIEW -->
+      <section id="view-athan" class="view-section">
+        <div class="athan-container">
+          <!-- Athan Header Info -->
+          <div class="athan-header-banner">
+            <div class="athan-city-block">
+              <div class="athan-city-title">
+                <span class="location-pin">📍</span>
+                <span id="athan-current-city">Irbid, Jordan · إربد، الأردن</span>
+                <button id="btn-athan-change-city" class="athan-inline-btn" title="Change City or Location">
+                  <span>Change</span>
+                </button>
+                <button id="btn-athan-auto-detect" class="athan-inline-btn" title="Auto-detect my location">
+                  <span>🎯 Auto-Detect</span>
+                </button>
+              </div>
+              <div class="athan-date-row">
+                <span id="athan-hijri-date" class="hijri-text">١١ جمادى الأولى، ١٤٤٨ هـ</span>
+                <span class="date-sep">•</span>
+                <span id="athan-gregorian-date" class="gregorian-text">Thursday, 22 October 2026</span>
+              </div>
+            </div>
+            <div class="athan-badge-block">
+              <span id="athan-method-badge" class="athan-method-badge" title="Official Awqaf Calendar of Jordan (Method 9)">✓ Official Awqaf Sync</span>
+            </div>
+          </div>
+
+          <!-- Hero Countdown Card -->
+          <div class="athan-hero-card">
+            <div class="athan-hero-top">
+              <span class="hero-label">NEXT PRAYER · الصلاة القادمة</span>
+              <span class="hero-live-dot"></span>
+            </div>
+            <div class="athan-hero-names">
+              <span id="athan-hero-prayer-ar" class="hero-prayer-ar">المغرب</span>
+              <span id="athan-hero-prayer-en" class="hero-prayer-en">Maghrib</span>
+            </div>
+            <div id="athan-hero-countdown" class="athan-hero-countdown">00:00:00</div>
+            <div class="athan-hero-sub">
+              Prayer at <strong id="athan-hero-time">06:07 PM</strong>
+            </div>
+
+            <div class="athan-hero-controls">
+              <button id="btn-hero-stop-athan" class="athan-btn-stop hide" title="Stop Playing Athan">
+                <span>■</span>
+                <span>Stop</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Prayers Table / Cards (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha) -->
+          <div class="prayer-cards-grid">
+            <div class="prayer-card" data-prayer="fajr">
+              <div class="card-top">
+                <span class="prayer-icon">🌅</span>
+                <button class="prayer-bell-toggle active" data-prayer="fajr" title="Toggle Athan Alert">🔔</button>
+              </div>
+              <div class="card-names">
+                <div class="prayer-name-ar">الفجر</div>
+                <div class="prayer-name-en">Fajr</div>
+              </div>
+              <div class="prayer-time-val" id="time-fajr">05:23 AM</div>
+            </div>
+
+            <div class="prayer-card" data-prayer="sunrise">
+              <div class="card-top">
+                <span class="prayer-icon">☀️</span>
+                <span class="prayer-status-chip">Sunrise</span>
+              </div>
+              <div class="card-names">
+                <div class="prayer-name-ar">الشروق</div>
+                <div class="prayer-name-en">Sunrise</div>
+              </div>
+              <div class="prayer-time-val" id="time-sunrise">06:41 AM</div>
+            </div>
+
+            <div class="prayer-card" data-prayer="dhuhr">
+              <div class="card-top">
+                <span class="prayer-icon">🌞</span>
+                <button class="prayer-bell-toggle active" data-prayer="dhuhr" title="Toggle Athan Alert">🔔</button>
+              </div>
+              <div class="card-names">
+                <div class="prayer-name-ar">الظهر</div>
+                <div class="prayer-name-en">Dhuhr</div>
+              </div>
+              <div class="prayer-time-val" id="time-dhuhr">12:21 PM</div>
+            </div>
+
+            <div class="prayer-card" data-prayer="asr">
+              <div class="card-top">
+                <span class="prayer-icon">🌤️</span>
+                <button class="prayer-bell-toggle active" data-prayer="asr" title="Toggle Athan Alert">🔔</button>
+              </div>
+              <div class="card-names">
+                <div class="prayer-name-ar">العصر</div>
+                <div class="prayer-name-en">Asr</div>
+              </div>
+              <div class="prayer-time-val" id="time-asr">03:31 PM</div>
+            </div>
+
+            <div class="prayer-card" data-prayer="maghrib">
+              <div class="card-top">
+                <span class="prayer-icon">🌇</span>
+                <button class="prayer-bell-toggle active" data-prayer="maghrib" title="Toggle Athan Alert">🔔</button>
+              </div>
+              <div class="card-names">
+                <div class="prayer-name-ar">المغرب</div>
+                <div class="prayer-name-en">Maghrib</div>
+              </div>
+              <div class="prayer-time-val" id="time-maghrib">06:07 PM</div>
+            </div>
+
+            <div class="prayer-card" data-prayer="isha">
+              <div class="card-top">
+                <span class="prayer-icon">🌙</span>
+                <button class="prayer-bell-toggle active" data-prayer="isha" title="Toggle Athan Alert">🔔</button>
+              </div>
+              <div class="card-names">
+                <div class="prayer-name-ar">العشاء</div>
+                <div class="prayer-name-en">Isha</div>
+              </div>
+              <div class="prayer-time-val" id="time-isha">07:18 PM</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. MEDIA VIEW (Ad-Free YouTube & Quran Central) -->
+      <section id="view-media" class="view-section">
+        <div class="media-container">
+          <!-- Navigation & Shortcuts bar matching diagram -->
+          <div class="media-toolbar">
+            <div class="media-nav-buttons">
+              <button id="btn-media-back" class="media-tool-btn" title="Back (◀)">◀</button>
+              <button id="btn-media-forward" class="media-tool-btn" title="Forward (▶)">▶</button>
+              <button id="btn-media-reload" class="media-tool-btn" title="Reload (↻)">↻</button>
+            </div>
+
+            <div class="media-presets">
+              <button id="btn-media-quran" class="media-preset-chip" title="Quran Central Audio">
+                <span>🕌</span>
+                <span>Quran Central</span>
+              </button>
+              <button id="btn-media-youtube" class="media-preset-chip active" title="YouTube Ad-Free Player">
+                <span>▶️</span>
+                <span>YouTube</span>
+              </button>
+              <button id="btn-media-google" class="media-preset-chip" title="Google Search">
+                <span>🌐</span>
+                <span>Google</span>
+              </button>
+            </div>
+
+            <div class="media-url-wrap">
+              <input type="text" id="input-media-url" class="media-url-input" placeholder="Search YouTube or enter web address..." value="https://www.youtube.com" spellcheck="false" autocomplete="off" />
+              <button id="btn-media-go" class="media-go-btn" title="Go / Search YouTube">Search</button>
+            </div>
+
+            <div class="media-live-clock-badge" id="media-live-clock-badge" title="Current Real-World Time">
+              <span class="shield-dot" style="background:#64d2ff;box-shadow:0 0 8px #64d2ff;"></span>
+              <span id="media-toolbar-time">00:00:00 PM</span>
+            </div>
+
+            <button id="btn-media-pip" class="media-tool-btn" title="Toggle Picture-in-Picture (Hotkey: P)" style="gap: 5px; display: inline-flex; align-items: center; font-weight: 600;">
+              <span>⧉</span>
+              <span>PiP</span>
+            </button>
+
+            <div class="media-shield-badge" title="Built-in Ad-Blocker Active (Brave Style)">
+              <span class="shield-dot"></span>
+              <span>Shields Up</span>
+            </div>
+          </div>
+
+          <!-- Complete Tab Viewport Anchor (Takes full remaining tab space) -->
+          <div id="media-viewport-anchor" class="media-viewport-anchor"></div>
+        </div>
+      </section>
+
+      <!-- 8. TASKS VIEW (Today's Punch List) -->
+      <section id="view-tasks" class="view-section">
+        <div class="tasks-container">
+          <div class="tasks-header-row">
+            <div class="tasks-header-info">
+              <h2 class="tasks-title">Today's Tasks</h2>
+              <span id="tasks-date-subtitle" class="tasks-subtitle">Loading...</span>
+            </div>
+            <div class="tasks-header-actions">
+              <span id="tasks-progress-badge" class="tasks-progress-badge">0 / 0</span>
+              <button id="btn-clear-completed-tasks" class="btn-ghost-sm" title="Clear completed tasks">Clear Done</button>
+            </div>
+          </div>
+
+          <!-- Add Task Input Row -->
+          <form id="form-add-task" class="tasks-input-form">
+            <input
+              type="text"
+              id="input-new-task"
+              class="tasks-input-field"
+              placeholder="What needs to get done today? (Press Enter)"
+              maxlength="140"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn-tasks-add" title="Add task (Enter)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+            </button>
+          </form>
+
+          <!-- Tasks List -->
+          <div class="tasks-list-scroll">
+            <ul id="tasks-list" class="tasks-list">
+              <!-- Dynamically populated -->
+            </ul>
+            <div id="tasks-empty-state" class="tasks-empty-state hide">
+              <div class="tasks-empty-icon">✓</div>
+              <div class="tasks-empty-text">All clear for today!</div>
+              <div class="tasks-empty-sub">Add your top tasks above to stay focused.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Media Now Playing Bar (Draggable, Rescalable, Dismissable) -->
+    <div id="media-now-playing-bar" class="media-now-playing-bar hide" role="region" aria-label="Media Now Playing">
+      <div id="now-playing-drag-handle" class="now-playing-drag-handle" title="Drag to move anywhere">
+        <span>⠿</span>
+      </div>
+      <div class="now-playing-info">
+        <span class="now-playing-note">🎵</span>
+        <span class="now-playing-label" id="lbl-now-playing-prefix">Now Playing:</span>
+        <span class="now-playing-text" id="now-playing-title">YouTube / Quran Audio</span>
+      </div>
+      <div class="now-playing-time-pill" id="now-playing-time-pill" title="Current Time">
+        <span class="now-playing-time-icon">🕒</span>
+        <span id="now-playing-clock-time" class="now-playing-clock-time">00:00</span>
+        <span id="now-playing-clock-seconds" class="now-playing-clock-seconds">:00</span>
+        <span id="now-playing-clock-ampm" class="now-playing-clock-ampm">PM</span>
+      </div>
+      <div class="now-playing-actions">
+        <button id="btn-now-playing-scale-down" class="now-playing-scale-btn" title="Scale Down (Make Smaller)">−</button>
+        <button id="btn-now-playing-scale-up" class="now-playing-scale-btn" title="Scale Up (Make Larger)">+</button>
+        <button id="btn-now-playing-playpause" class="now-playing-chip" title="Pause / Play Media">⏸ Pause</button>
+        <button id="btn-now-playing-pip" class="now-playing-chip" title="Toggle Picture-in-Picture (Hotkey: P)">⧉ PiP</button>
+        <button id="btn-now-playing-switch" class="now-playing-chip" title="Switch to Media View (⌘7)">📺 View Media (⌘7)</button>
+        <button id="btn-now-playing-close" class="now-playing-close-btn" title="Dismiss (Re-enable anytime in Settings)">✕</button>
+      </div>
+    </div>
+
+    <!-- Bottom Controls & Hints -->
+    <footer class="bottom-bar">
+      <div class="shortcuts-hint">
+        <span class="hint-item"><kbd id="kbd-views-hint">⌘1..7</kbd> Views</span>
+        <span class="hint-item"><kbd>F</kbd> Focus Fullscreen</span>
+        <span class="hint-item"><kbd>⌥F</kbd> Font</span>
+        <span class="hint-item"><kbd>S</kbd> Seconds</span>
+        <span class="hint-item"><kbd>T</kbd> Floating Time</span>
+        <span class="hint-item"><kbd>D</kbd> Digital/Analog</span>
+        <span class="hint-item"><kbd>L</kbd> Light/Dark</span>
+        <span class="hint-item"><kbd>H</kbd> 12/24H</span>
+        <span class="hint-item"><kbd>Space</kbd> Start/Pause</span>
+      </div>
+      <div class="quick-switches">
+        <button id="btn-quick-theme" class="chip-btn" title="Quickly switch background theme">
+          <span class="chip-color-dot" id="theme-color-preview"></span>
+          <span id="current-theme-name">OLED Black</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Settings Drawer / Modal (Deep Control & Customization) -->
+  <aside id="settings-modal" class="settings-drawer hide">
+    <div class="drawer-header">
+      <h3>Customization Studio</h3>
+      <button id="btn-close-settings" class="icon-btn-close">&times;</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- 0. Window Style & Display Modes -->
+      <div class="settings-group">
+        <h4>Window & Display Modes</h4>
+        <div class="slider-row">
+          <label>Window Style</label>
+          <div class="select-with-btn">
+            <select id="select-window-style" class="custom-select">
+              <option value="complete">Complete Window (Title Bar & Traffic Lights 🔴 🟡 🟢)</option>
+              <option value="frameless">Frameless Floating Window (Compact Style)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="slider-row" style="margin-top: 10px;">
+          <label>YouTube / Internet Display Mode</label>
+          <div class="select-with-btn">
+            <select id="select-media-window-mode" class="custom-select">
+              <option value="embedded">Embedded inside Smart Clock (Tab ⌘7)</option>
+              <option value="separate">Separate Complete Browser Window</option>
+            </select>
+            <button id="btn-toggle-media-popout" class="btn-secondary" type="button" title="Switch between Embedded and Separate Window">⧉ Switch</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Now Playing Widget Customization -->
+      <div class="settings-group">
+        <h4>Now Playing Media Widget</h4>
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <span>Show Now Playing Bar</span>
+            <input type="checkbox" id="chk-show-now-playing" checked>
+            <span class="switch-ui"></span>
+          </label>
+        </div>
+        <div class="slider-row">
+          <label>Widget Scale (<span id="val-now-playing-scale">100%</span>)</label>
+          <input type="range" id="slider-now-playing-scale" min="65" max="150" value="100" class="custom-slider">
+        </div>
+        <div class="slider-row" style="margin-top: 8px;">
+          <button id="btn-reset-now-playing-pos" class="btn-secondary" type="button" style="width: 100%; justify-content: center;">
+            ↺ Reset Position & Scale
+          </button>
+        </div>
+      </div>
+
+      <!-- 1. Sound & Alarm Customization -->
+      <div class="settings-group">
+        <h4>Sound Effects & Alarm Chimes</h4>
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <span>Sound Effects Master</span>
+            <input type="checkbox" id="chk-sound-enabled" checked>
+            <span class="switch-ui"></span>
+          </label>
+        </div>
+
+        <div class="slider-row">
+          <label>Alarm & Timer Sound</label>
+          <div class="select-with-btn">
+            <select id="select-alarm-sound" class="custom-select">
+              <option value="none">🔇 Silent / Mute (Off)</option>
+              <option value="chime">Melodic Arpeggio (Warm Chime)</option>
+              <option value="digital">Digital Retro Beep (Beep-Beep)</option>
+              <option value="scifi">Cyberpunk Synth (Futuristic)</option>
+              <option value="bell">Soft Tibetan Bell</option>
+              <option value="radar">Radar Pulse Alert</option>
+            </select>
+            <button id="btn-test-sound" class="btn-secondary" title="Test selected sound">▶ Test</button>
+          </div>
+        </div>
+
+        <div class="slider-row" style="margin-top: 10px;">
+          <label>Pomodoro Ring Chime</label>
+          <div class="select-with-btn">
+            <select id="select-pomo-sound" class="custom-select">
+              <option value="none">🔇 Silent / Mute (Off)</option>
+              <option value="bell">Tibetan Bell (Zen Gong)</option>
+              <option value="chime">Melodic Arpeggio (Bright Chime)</option>
+              <option value="digital">Digital Retro Ring</option>
+              <option value="scifi">Cyberpunk Pulse</option>
+              <option value="radar">Radar Alert</option>
+            </select>
+            <button id="btn-test-pomo-sound" class="btn-secondary" type="button" title="Test pomodoro sound">▶ Test</button>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <label>Pomodoro Focus Ticking Sound</label>
+          <select id="select-pomo-tick" class="custom-select">
+            <option value="none">Mute (Silent)</option>
+            <option value="quartz">Soft Quartz Tick</option>
+            <option value="mechanical">Mechanical Clock Tick</option>
+            <option value="wood">Wood Block Click</option>
+          </select>
+        </div>
+
+        <div class="slider-row">
+          <label>Alarm / Alert Volume (<span id="val-alarm-vol">80%</span>)</label>
+          <input type="range" id="slider-alarm-volume" min="5" max="100" value="80">
+        </div>
+
+        <div class="slider-row">
+          <label>Clock Ticking Sound</label>
+          <select id="select-tick-type" class="custom-select">
+            <option value="none">Mute (No Tick)</option>
+            <option value="mechanical">Mechanical Tick</option>
+            <option value="quartz">Soft Quartz Tick</option>
+            <option value="wood">Wood Block Click</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Athan & Prayer Times Customization -->
+      <div class="settings-group">
+        <h4>Islamic Prayer Times & Athan (أوقات الصلاة والأذان)</h4>
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <span>Enable Athan Mode</span>
+            <input type="checkbox" id="chk-athan-mode-enabled" checked>
+            <span class="switch-ui"></span>
+          </label>
+        </div>
+
+        <div id="athan-settings-subgroup">
+          <div class="toggle-list">
+            <label class="toggle-row">
+              <span>Enable Athan Audio Alerts</span>
+              <input type="checkbox" id="chk-athan-enabled" checked>
+              <span class="switch-ui"></span>
+            </label>
+          </div>
+
+          <div class="slider-row">
+            <label>City & Official Awqaf Sync</label>
+            <div class="select-with-btn">
+              <select id="select-athan-city" class="custom-select">
+                <optgroup label="Jordan Governorates (Official Awqaf & Local)">
+                  <option value="Irbid">Irbid (إربد) - Official Awqaf</option>
+                  <option value="Amman">Amman (عمان) - Official Awqaf</option>
+                  <option value="Zarqa">Zarqa (الزرقاء)</option>
+                  <option value="Aqaba">Aqaba (العقبة)</option>
+                  <option value="Salt">Salt (السلط)</option>
+                  <option value="Madaba">Madaba (مادبا)</option>
+                  <option value="Jerash">Jerash (جرش)</option>
+                  <option value="Ajloun">Ajloun (عجلون)</option>
+                  <option value="Mafraq">Mafraq (المفرق)</option>
+                  <option value="Karak">Karak (الكرك)</option>
+                  <option value="Tafilah">Tafilah (الطفيلة)</option>
+                  <option value="Maan">Ma'an (معان)</option>
+                </optgroup>
+                <optgroup label="Middle East & Islamic World">
+                  <option value="Mecca">Mecca (مكة المكرمة)</option>
+                  <option value="Medina">Medina (المدينة المنورة)</option>
+                  <option value="Jerusalem">Jerusalem (القدس الشريف)</option>
+                  <option value="Riyadh">Riyadh (الرياض)</option>
+                  <option value="Dubai">Dubai (دبي)</option>
+                  <option value="Cairo">Cairo (القاهرة)</option>
+                  <option value="Doha">Doha (الدوحة)</option>
+                  <option value="Kuwait">Kuwait City (الكويت)</option>
+                  <option value="Manama">Manama (المنامة)</option>
+                  <option value="Muscat">Muscat (مسقط)</option>
+                  <option value="Beirut">Beirut (بيروت)</option>
+                  <option value="Damascus">Damascus (دمشق)</option>
+                  <option value="Baghdad">Baghdad (بغداد)</option>
+                  <option value="Istanbul">Istanbul (إسطنبول)</option>
+                </optgroup>
+                <optgroup label="International">
+                  <option value="London">London (لندن)</option>
+                  <option value="NewYork">New York (نيويورك)</option>
+                  <option value="Paris">Paris (باريس)</option>
+                  <option value="Toronto">Toronto (تورونتو)</option>
+                  <option value="Sydney">Sydney (سيدني)</option>
+                  <option value="Tokyo">Tokyo (طوكيو)</option>
+                  <option value="Singapore">Singapore (سنغافورة)</option>
+                  <option value="KualaLumpur">Kuala Lumpur (كوالالمبور)</option>
+                </optgroup>
+              </select>
+              <button id="btn-athan-auto-detect-settings" class="btn-secondary" title="Auto-detect my location">🎯 Auto</button>
+            </div>
+          </div>
+
+          <div class="slider-row">
+            <label>Athan Recitation Voice</label>
+            <div class="select-with-btn">
+              <select id="select-athan-audio-type" class="custom-select">
+                <option value="full">Mecca Al-Mukarramah (أذان الحرم المكي)</option>
+                <option value="short">Takbeerat Alert (تكبيرات)</option>
+                <option value="mute">Mute (Notification Banner Only)</option>
+              </select>
+              <button id="btn-test-athan-settings" class="btn-secondary" title="Test selected Athan sound">▶ Test</button>
+            </div>
+          </div>
+
+          <div class="slider-row">
+            <label>Maghrib Offset (<span id="val-maghrib-offset">+5 min</span>)</label>
+            <input type="range" id="slider-maghrib-offset" min="-15" max="15" value="5">
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Display Style -->
+      <div class="settings-group">
+        <h4>Clock Style</h4>
+        <div class="radio-cards">
+          <label class="radio-card active">
+            <input type="radio" name="clock-style" value="seven-seg" checked>
+            <span class="card-title">7-Segment LED</span>
+            <span class="card-desc">Authentic retro digital LED</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="clock-style" value="modern">
+            <span class="card-title">Modern Minimal</span>
+            <span class="card-desc">Clean Mac typography</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="clock-style" value="analog">
+            <span class="card-title">Analog Sweep</span>
+            <span class="card-desc">Smooth sweeping dial</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 2b. Typography & Font Family -->
+      <div class="settings-group" id="group-font-family">
+        <h4>Typography & Font Family</h4>
+        <div class="font-picker-grid">
+          <button class="font-chip active" data-font="sf-pro" style="font-family: -apple-system, sans-serif;">
+            <span class="font-preview">12:38</span>
+            <span class="font-name">SF Pro</span>
+          </button>
+          <button class="font-chip" data-font="sf-mono" style="font-family: 'SF Mono', monospace;">
+            <span class="font-preview">12:38</span>
+            <span class="font-name">SF Mono</span>
+          </button>
+          <button class="font-chip" data-font="new-york" style="font-family: 'New York', Georgia, serif;">
+            <span class="font-preview">12:38</span>
+            <span class="font-name">New York</span>
+          </button>
+          <button class="font-chip" data-font="futura" style="font-family: Futura, sans-serif;">
+            <span class="font-preview">12:38</span>
+            <span class="font-name">Futura</span>
+          </button>
+          <button class="font-chip" data-font="din" style="font-family: 'DIN Alternate', sans-serif;">
+            <span class="font-preview">12:38</span>
+            <span class="font-name">DIN Tech</span>
+          </button>
+          <button class="font-chip" data-font="rounded" style="font-family: 'SF Pro Rounded', system-ui, sans-serif;">
+            <span class="font-preview">12:38</span>
+            <span class="font-name">Rounded</span>
+          </button>
+          <button class="font-chip" data-font="impact" style="font-family: Impact, sans-serif;">
+            <span class="font-preview">12:38</span>
+            <span class="font-name">Impact</span>
+          </button>
+          <button class="font-chip" data-font="courier" style="font-family: 'Courier New', monospace;">
+            <span class="font-preview">12:38</span>
+            <span class="font-name">Typewriter</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. LED Color & Glow Control -->
+      <div class="settings-group" id="group-led-color">
+        <h4>Digit Color & Neon Glow</h4>
+        <div class="color-palette">
+          <button class="color-dot active" data-color="#ffffff" style="background: #ffffff;" title="Pure White"></button>
+          <button class="color-dot" data-color="#00ffcc" style="background: #00ffcc;" title="Cyber Cyan"></button>
+          <button class="color-dot" data-color="#39ff14" style="background: #39ff14;" title="Neon Green"></button>
+          <button class="color-dot" data-color="#ffb300" style="background: #ffb300;" title="Amber Gold"></button>
+          <button class="color-dot" data-color="#ff2a6d" style="background: #ff2a6d;" title="Cyberpunk Pink"></button>
+          <button class="color-dot" data-color="#7000ff" style="background: #7000ff;" title="Ultra Violet"></button>
+          <button class="color-dot" data-color="#ff4444" style="background: #ff4444;" title="Crimson Red"></button>
+          <label class="custom-color-picker-label" title="Custom Hex Color">
+            <input type="color" id="custom-color-picker" value="#ffffff">
+            <span>🎨</span>
+          </label>
+        </div>
+
+        <div class="slider-row">
+          <label>Neon Glow Intensity (<span id="val-glow">50%</span>)</label>
+          <input type="range" id="slider-glow-intensity" min="0" max="100" value="50">
+        </div>
+
+        <div class="slider-row">
+          <label>Italic Slant Angle (<span id="val-slant">-6°</span>)</label>
+          <input type="range" id="slider-slant-angle" min="-15" max="15" value="-6">
+        </div>
+
+        <div class="slider-row">
+          <label>Clock Display Scaling (<span id="val-scale">100%</span>)</label>
+          <input type="range" id="slider-clock-scale" min="70" max="140" value="100">
+        </div>
+
+        <div class="slider-row">
+          <label>Inactive Segment Opacity (<span id="val-ghost">4%</span>)</label>
+          <input type="range" id="slider-ghost-opacity" min="0" max="20" value="4">
+        </div>
+
+        <div class="slider-row">
+          <label>Colon Separator Style</label>
+          <select id="select-colon-style" class="custom-select">
+            <option value="pulse">Smooth Pulse</option>
+            <option value="blink">Hard Blink (Ticking)</option>
+            <option value="solid">Always Solid</option>
+            <option value="hidden">Hidden</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 3. Floating Clock Widget -->
+      <div class="settings-group" id="group-floating-clock">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h4 style="margin: 0; display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 1.2rem;">🕒</span> Floating Clock Widget
+          </h4>
+          <span style="font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; background: rgba(0, 122, 255, 0.15); color: var(--accent-color); font-weight: 600;">Always On-Screen</span>
+        </div>
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <div>
+              <span style="font-weight: 600;">Enable Floating Clock</span>
+              <div style="font-size: 0.75rem; opacity: 0.6; margin-top: 2px;">Shows real-world time pill on top of Timer, Stopwatch, & Pomodoro</div>
+            </div>
+            <input type="checkbox" id="chk-floating-clock" checked>
+            <span class="switch-ui"></span>
+          </label>
+        </div>
+
+        <div class="slider-row" id="row-floating-scale" style="margin-top: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <label style="margin: 0; font-weight: 600;">Clock Size (<span id="val-floating-scale" style="color: var(--accent-color); font-weight: 700;">100%</span>)</label>
+            <button id="btn-reset-floating-pos" type="button" class="btn-secondary" style="font-size: 0.72rem; padding: 3px 8px;" title="Reset widget position to top-right and size to 100%">Reset Position</button>
+          </div>
+          <input type="range" id="slider-floating-scale" min="60" max="250" step="5" value="100">
+          <div style="display: flex; justify-content: space-between; font-size: 0.7rem; opacity: 0.5; margin-top: 4px;">
+            <span>60% Small</span>
+            <span>100% Normal</span>
+            <span>250% Large</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3b. Floating Pomodoro Widget -->
+      <div class="settings-group" id="group-floating-pomo">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h4 style="margin: 0; display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 1.2rem;">🍅</span> Floating Pomodoro Widget
+          </h4>
+          <span style="font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; background: rgba(255, 69, 58, 0.15); color: #ff453a; font-weight: 600;">Always On-Screen</span>
+        </div>
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <div>
+              <span style="font-weight: 600;">Enable Floating Pomodoro</span>
+              <div style="font-size: 0.75rem; opacity: 0.6; margin-top: 2px;">Shows floating Pomodoro timer pill on top of Media, Clock, & any view</div>
+            </div>
+            <input type="checkbox" id="chk-floating-pomo">
+            <span class="switch-ui"></span>
+          </label>
+        </div>
+
+        <div class="slider-row" id="row-floating-pomo-scale" style="margin-top: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <label style="margin: 0; font-weight: 600;">Pomodoro Size (<span id="val-floating-pomo-scale" style="color: #ff453a; font-weight: 700;">100%</span>)</label>
+            <button id="btn-reset-floating-pomo-pos" type="button" class="btn-secondary" style="font-size: 0.72rem; padding: 3px 8px;" title="Reset Pomodoro widget position and size to 100%">Reset Position</button>
+          </div>
+          <input type="range" id="slider-floating-pomo-scale" min="60" max="250" step="5" value="100">
+          <div style="display: flex; justify-content: space-between; font-size: 0.7rem; opacity: 0.5; margin-top: 4px;">
+            <span>60% Small</span>
+            <span>100% Normal</span>
+            <span>250% Large</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Background Choice & Canvas Controls -->
+      <div class="settings-group">
+        <h4>Background Theme</h4>
+        <div class="bg-grid">
+          <button class="bg-item active" data-bg="oled">
+            <div class="bg-sample oled"></div>
+            <span>OLED Black</span>
+          </button>
+          <button class="bg-item" data-bg="light">
+            <div class="bg-sample light"></div>
+            <span>Studio Light</span>
+          </button>
+          <button class="bg-item" data-bg="graphite">
+            <div class="bg-sample graphite"></div>
+            <span>Graphite Dark</span>
+          </button>
+          <button class="bg-item" data-bg="space">
+            <div class="bg-sample space"></div>
+            <span>Starfield Warp</span>
+          </button>
+          <button class="bg-item" data-bg="rain">
+            <div class="bg-sample rain"></div>
+            <span>Cozy Rain</span>
+          </button>
+          <button class="bg-item" data-bg="aurora">
+            <div class="bg-sample aurora"></div>
+            <span>Aurora Waves</span>
+          </button>
+          <button class="bg-item" data-bg="matrix">
+            <div class="bg-sample matrix"></div>
+            <span>Matrix Rain</span>
+          </button>
+          <button class="bg-item" data-bg="sunset">
+            <div class="bg-sample sunset"></div>
+            <span>Neon Sunset</span>
+          </button>
+        </div>
+
+        <div class="slider-row" id="row-canvas-speed">
+          <label>Animation Speed (<span id="val-speed">1.0x</span>)</label>
+          <input type="range" id="slider-canvas-speed" min="2" max="30" value="10">
+        </div>
+      </div>
+
+      <!-- 5. Custom Wallpaper -->
+      <div class="settings-group">
+        <h4>Custom Wallpaper</h4>
+        <div class="upload-row">
+          <label class="btn-file-upload">
+            <input type="file" id="custom-bg-input" accept="image/*">
+            <span>Choose Image...</span>
+          </label>
+          <button id="btn-clear-custom-bg" class="btn-secondary hide">Remove</button>
+        </div>
+        <div class="slider-row">
+          <label>Wallpaper Dimming (<span id="val-dim">30%</span>)</label>
+          <input type="range" id="bg-dim-slider" min="0" max="85" value="30">
+        </div>
+        <div class="slider-row">
+          <label>Wallpaper Blur (<span id="val-blur">0px</span>)</label>
+          <input type="range" id="bg-blur-slider" min="0" max="25" value="0">
+        </div>
+      </div>
+
+      <!-- 6. Display & Date Options -->
+      <div class="settings-group">
+        <h4>Display & Time Format</h4>
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <span>Light Mode (Clean Studio Light)</span>
+            <input type="checkbox" id="chk-light-mode">
+            <span class="switch-ui"></span>
+          </label>
+          <label class="toggle-row">
+            <span>12-Hour Format</span>
+            <input type="checkbox" id="chk-12h">
+            <span class="switch-ui"></span>
+          </label>
+          <label class="toggle-row">
+            <span>Leading Zero for Hours (06:00 vs 6:00)</span>
+            <input type="checkbox" id="chk-leading-zero" checked>
+            <span class="switch-ui"></span>
+          </label>
+          <label class="toggle-row">
+            <span>Show Seconds</span>
+            <input type="checkbox" id="chk-seconds" checked>
+            <span class="switch-ui"></span>
+          </label>
+          <label class="toggle-row">
+            <span>Show Milliseconds</span>
+            <input type="checkbox" id="chk-millis">
+            <span class="switch-ui"></span>
+          </label>
+          <label class="toggle-row">
+            <span>Show Week Number & Day Info</span>
+            <input type="checkbox" id="chk-day-info" checked>
+            <span class="switch-ui"></span>
+          </label>
+          <label class="toggle-row">
+            <span>Show Timezone Name</span>
+            <input type="checkbox" id="chk-show-tz" checked>
+            <span class="switch-ui"></span>
+          </label>
+          <label class="toggle-row">
+            <span>Keep Screen Awake (Wake Lock)</span>
+            <input type="checkbox" id="chk-wakelock" checked>
+            <span class="switch-ui"></span>
+          </label>
+        </div>
+
+        <div class="slider-row" style="margin-top: 8px;">
+          <label>Date Format</label>
+          <select id="select-date-format" class="custom-select">
+            <option value="full">Full (Monday, October 19, 2026)</option>
+            <option value="medium">Medium (Mon, Oct 19, 2026)</option>
+            <option value="short">Short (19/10/2026)</option>
+            <option value="iso">ISO (2026-10-19)</option>
+            <option value="none">Hidden</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 7. Pomodoro Cycles -->
+      <div class="settings-group">
+        <h4>Pomodoro Focus Engine</h4>
+        <div class="toggle-list" style="margin-bottom: 12px;">
+          <label class="toggle-row">
+            <span style="font-weight: 600;">Enable Pomodoro Mode</span>
+            <input type="checkbox" id="chk-pomo-mode-enabled" checked>
+            <span class="switch-ui"></span>
+          </label>
+        </div>
+
+        <div id="pomo-settings-subgroup">
+          <div class="toggle-list" style="margin-bottom: 10px;">
+            <label class="toggle-row">
+              <span>Pomodoro Sound Alerts</span>
+              <input type="checkbox" id="chk-pomo-sound-enabled" checked>
+              <span class="switch-ui"></span>
+            </label>
+          </div>
+
+          <div class="slider-row">
+            <label>Focus Duration (<span id="val-drawer-focus">25</span> min)</label>
+            <input type="range" id="slider-drawer-pomo-focus" min="5" max="90" step="5" value="25">
+          </div>
+          <div class="slider-row">
+            <label>Short Break (<span id="val-drawer-short">5</span> min)</label>
+            <input type="range" id="slider-drawer-pomo-short" min="1" max="30" step="1" value="5">
+          </div>
+          <div class="slider-row">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+              <label style="margin: 0;">Total Rounds</label>
+              <div style="display:flex; align-items:center; gap: 4px;">
+                <input type="number" id="input-drawer-pomo-rounds" min="1" max="999" value="4" style="width: 56px; text-align: center; background: rgba(255,255,255,0.08); border: 1px solid var(--glass-border); border-radius: 6px; color: #fff; font-family: var(--font-mono); font-weight: 600; font-size: 0.88rem; padding: 2px 4px; outline: none;">
+                <span style="font-size: 0.8rem; color: var(--text-secondary);">rounds</span>
+              </div>
+            </div>
+            <input type="range" id="slider-drawer-pomo-rounds" min="1" max="50" step="1" value="4">
+          </div>
+          <div class="toggle-list" style="margin-top: 8px;">
+            <label class="toggle-row">
+              <span>Auto-Start Next Round & Break</span>
+              <input type="checkbox" id="chk-drawer-pomo-auto">
+              <span class="switch-ui"></span>
+            </label>
+          </div>
+
+          <div class="slider-row" style="margin-top: 10px;">
+            <label>Pomodoro Ring Chime</label>
+            <div class="select-with-btn">
+              <select id="select-drawer-pomo-sound" class="custom-select">
+                <option value="none">🔇 Silent / Mute (Off)</option>
+                <option value="bell">Tibetan Bell (Zen Gong)</option>
+                <option value="chime">Melodic Arpeggio (Bright Chime)</option>
+                <option value="digital">Digital Retro Ring</option>
+                <option value="scifi">Cyberpunk Pulse</option>
+                <option value="radar">Radar Alert</option>
+              </select>
+              <button id="btn-test-drawer-pomo-sound" class="btn-secondary" type="button" title="Test pomodoro sound">▶ Test</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8. macOS Top Menu Bar Clock & Pomodoro -->
+      <div class="settings-group">
+        <h4>macOS Top Menu Bar (Top of Screen)</h4>
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <span>Show Menu Bar on Top of Screen</span>
+            <input type="checkbox" id="chk-menubar-enabled" checked>
+            <span class="switch-ui"></span>
+          </label>
+
+          <div class="select-row" style="padding: 6px 0; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 0.88rem; color: var(--text-primary);">Menu Bar Content</span>
+            <select id="select-menubar-content" class="select-ui" style="background: rgba(255,255,255,0.08); color: #fff; border: 1px solid var(--glass-border); border-radius: 8px; padding: 4px 10px; font-size: 0.84rem; outline: none;">
+              <option value="athan">🕌 Athan (Next Prayer & Countdown)</option>
+              <option value="both_athan">Both (Clock + 🕌 Athan)</option>
+              <option value="clock">Clock Time Only</option>
+              <option value="pomodoro">🍅 Always Show Pomodoro</option>
+              <option value="both">Both (Clock + 🍅 Pomodoro)</option>
+              <option value="auto">Auto (Clock / Tracker)</option>
+            </select>
+          </div>
+
+          <label class="toggle-row">
+            <span>🕌 Show Athan in Menu Bar</span>
+            <input type="checkbox" id="chk-menubar-athan" checked>
+            <span class="switch-ui"></span>
+          </label>
+
+          <label class="toggle-row">
+            <span>🍅 Show Pomodoro in Menu Bar</span>
+            <input type="checkbox" id="chk-menubar-pomo">
+            <span class="switch-ui"></span>
+          </label>
+
+          <label class="toggle-row">
+            <span>Show Seconds in Menu Bar</span>
+            <input type="checkbox" id="chk-menubar-seconds" checked>
+            <span class="switch-ui"></span>
+          </label>
+
+          <label class="toggle-row">
+            <span>Show Date & Day in Menu Bar</span>
+            <input type="checkbox" id="chk-menubar-date">
+            <span class="switch-ui"></span>
+          </label>
+
+          <label class="toggle-row">
+            <span>Show Status Icon (🕒 / 🍅 / ⏳)</span>
+            <input type="checkbox" id="chk-menubar-icon" checked>
+            <span class="switch-ui"></span>
+          </label>
+
+          <label class="toggle-row">
+            <span>Track Active Timer & Pomodoro in Menu Bar</span>
+            <input type="checkbox" id="chk-menubar-tracker" checked>
+            <span class="switch-ui"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 9. Reset & Backup -->
+      <div class="settings-group">
+        <h4>Settings Management</h4>
+        <div class="action-buttons-row" style="margin-top: 4px;">
+          <button id="btn-export-settings" class="btn-secondary">Export Backup</button>
+          <button id="btn-reset-defaults" class="btn-secondary" style="color: #ff453a;">Reset Defaults</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Ambient Soundscapes Drawer -->
+  <aside id="ambient-modal" class="ambient-drawer hide">
+    <div class="drawer-header">
+      <h3>Ambient Soundscapes</h3>
+      <button id="btn-close-ambient" class="icon-btn-close">&times;</button>
+    </div>
+    <div class="drawer-body">
+      <div class="ambient-list">
+        <button class="ambient-card active" data-sound="none">
+          <span class="sound-title">Mute / None</span>
+        </button>
+        <button class="ambient-card" data-sound="rain">
+          <span class="sound-title">Gentle Rain</span>
+          <span class="sound-desc">Peaceful falling rain & lo-fi vibe</span>
+        </button>
+        <button class="ambient-card" data-sound="whitenoise">
+          <span class="sound-title">White Noise</span>
+          <span class="sound-desc">Deep focus static frequencies</span>
+        </button>
+        <button class="ambient-card" data-sound="waves">
+          <span class="sound-title">Ocean Waves</span>
+          <span class="sound-desc">Calming rhythmic tidal flow</span>
+        </button>
+      </div>
+      <div class="slider-row" style="margin-top: 15px;">
+        <label>Volume</label>
+        <input type="range" id="ambient-volume" min="0" max="100" value="50">
+      </div>
+    </div>
+  </aside>
+
+  <!-- Active Alarm Modal Ringing Popup -->
+  <div id="alarm-ringing-modal" class="alarm-ringing-modal hide">
+    <div class="alarm-ringing-card">
+      <div class="alarm-bell-icon">🔔</div>
+      <h2 id="ringing-alarm-time">07:00</h2>
+      <p id="ringing-alarm-label">Morning Alarm</p>
+      <div class="alarm-ringing-actions">
+        <button id="btn-alarm-snooze" class="btn-secondary">Snooze (5m)</button>
+        <button id="btn-alarm-dismiss" class="btn-primary danger">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Picture-in-Picture Floating Mini Widget -->
+  <div id="pip-floating-display" class="pip-floating-display hide">
+    <div class="pip-time-row">
+      <span id="pip-time">09:47:35</span>
+      <span id="pip-ampm" class="pip-ampm">AM</span>
+    </div>
+    <div class="pip-sub-row" id="pip-subtext">Monday, October 20</div>
+    <button id="btn-exit-pip" class="pip-exit-btn" title="Exit Picture-in-Picture (Return to Full Window)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <polyline points="9 21 3 21 3 15"></polyline>
+        <line x1="21" y1="3" x2="14" y2="10"></line>
+        <line x1="3" y1="21" x2="10" y2="14"></line>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Off-screen video element for standard video Picture-in-Picture fallback -->
+  <video id="pip-video" style="position: fixed; width: 1px; height: 1px; top: -9999px; left: -9999px; opacity: 0.001; pointer-events: none;" muted playsinline></video>
+
+  <!-- Draggable Floating Time Widget -->
+  <div id="floating-clock-widget" class="floating-clock-widget" title="Drag anywhere to reposition, scroll to resize">
+    <div class="floating-clock-content">
+      <span class="floating-clock-icon">🕒</span>
+      <span id="floating-clock-time" class="floating-clock-time">00:00</span>
+      <span id="floating-clock-seconds" class="floating-clock-seconds">:00</span>
+      <span id="floating-clock-ampm" class="floating-clock-ampm">PM</span>
+    </div>
+    <button id="btn-close-floating-clock" class="floating-clock-close-btn" title="Close floating time (re-enable anytime in Settings ⌘,)">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+    <div id="floating-clock-resize-handle" class="floating-clock-resize-handle" title="Drag corner to resize">
+      <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+        <line x1="8" y1="2" x2="2" y2="8"></line>
+        <line x1="8" y1="6" x2="6" y2="8"></line>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Draggable Floating Pomodoro Widget -->
+  <div id="floating-pomo-widget" class="floating-clock-widget hide" title="Drag anywhere to reposition, scroll to resize">
+    <div class="floating-clock-content">
+      <span class="floating-clock-icon">🍅</span>
+      <span id="floating-pomo-time" class="floating-clock-time">25:00</span>
+    </div>
+    <button id="btn-close-floating-pomo" class="floating-clock-close-btn" title="Close floating pomodoro (re-enable in Settings ⌘,)">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+    <div id="floating-pomo-resize-handle" class="floating-clock-resize-handle" title="Drag corner to resize">
+      <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+        <line x1="8" y1="2" x2="2" y2="8"></line>
+        <line x1="8" y1="6" x2="6" y2="8"></line>
+      </svg>
+    </div>
+  </div>
+
+  <!-- City & Location Selection Modal -->
+  <div id="modal-city-picker" class="city-picker-modal hide">
+    <div class="city-picker-card">
+      <div class="city-picker-header">
+        <div class="city-picker-title-wrap">
+          <span class="city-modal-icon">📍</span>
+          <div>
+            <h3>Select City or Location</h3>
+            <span class="city-modal-sub">اختر المدينة أو حدد موقعك التلقائي</span>
+          </div>
+        </div>
+        <button id="btn-close-city-picker" class="icon-btn" title="Close (Esc)">✕</button>
+      </div>
+
+      <div class="city-picker-search-row">
+        <input type="text" id="input-city-search" placeholder="Search city or governorate (e.g. Amman, Mecca, London)..." autocomplete="off">
+        <button id="btn-city-modal-auto-detect" class="btn-primary" title="Detect Location Automatically">
+          <span>🎯 Auto-Detect</span>
+        </button>
+      </div>
+
+      <div id="city-picker-list" class="city-picker-list">
+        <!-- Rendered dynamically from AthanEngine.CITIES -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Banner -->
+  <div id="toast-banner" class="toast-banner hide"></div>
+
+  <script src="athan.js"></script>
+  <script src="app.js"></script>
+  <script>if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js");</script>
+</body>
+</html>

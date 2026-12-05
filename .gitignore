@@ -1,0 +1,6 @@
+.DS_Store
+node_modules/
+dist/
+main
+Smart Clock.app/
+AppIcon.iconset/
