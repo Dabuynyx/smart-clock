@@ -1,7 +1,7 @@
 {
   "name": "smart-clock",
   "productName": "Smart Clock",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Aesthetic study clock with Pomodoro, timer, stopwatch and alarms",
   "main": "electron/main.js",
   "author": "Smart Clock",
@@ -18,7 +18,7 @@
     "appId": "com.smartclock.app",
     "productName": "Smart Clock",
     "artifactName": "Smart-Clock-${os}-${arch}.${ext}",
-    "files": ["index.html", "style.css", "app.js", "athan.js", "audio/**", "data/**", "icons/**", "build/icon.png", "electron/**"],
+    "files": ["index.html", "style.css", "app.js", "media-web.js", "athan.js", "audio/**", "data/**", "icons/**", "build/icon.png", "electron/**"],
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
       "icon": "build/icon.png"
