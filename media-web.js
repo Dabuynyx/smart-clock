@@ -76,4 +76,6 @@
       }
     },
   };
+
+  renderWebMedia(currentUrl);
 })();
